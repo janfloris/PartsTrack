@@ -44,7 +44,8 @@
 
             <p class="mb-2">
                 This Work Item contains order information
-                automatically created from a PBS Receipt Import.
+                that requires verification following a
+                PBS Receipt Import.
             </p>
 
             <p class="mb-2">
@@ -55,10 +56,30 @@
 
             <hr>
 
-            <p class="mb-0">
+            <p class="mb-3">
                 Import the original PBS Order Report to verify
-                the order and complete any missing information.
+                the order automatically, or manually review
+                all Supplier Orders, Parts and Quantities
+                before verifying this Work Item.
             </p>
+
+            <form method="POST"
+                  action="{{ url_for('main.verify_work_item', item_id=work_item.id) }}"
+                  onsubmit="return confirm('Have you checked all Supplier Orders, Parts and Ordered Quantities? This will mark the entire Work Item as verified.');">
+
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token() }}">
+
+                <button type="submit"
+                        class="btn btn-success">
+
+                    <i class="bi bi-check-circle"></i>
+                    Verify Work Item
+
+                </button>
+
+            </form>
 
         </div>
 
