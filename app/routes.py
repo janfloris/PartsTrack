@@ -1954,6 +1954,48 @@ def import_pbs_orders():
                 )
             ]
 
+            matched_blank_order = False
+
+            # Find the Part Numbers in the PBS Order Report.
+            incoming_part_numbers = {
+                part_data["part_number"].strip().upper()
+                for part_data in parts
+            }
+
+            # Find manually created GM Supplier Orders with
+            # blank Order Numbers and matching Part Numbers.
+            blank_orders = [
+                order
+                for order in work_item.parts_orders
+                if (
+                    order.supplier.strip().upper() == "GM"
+                    and not (order.order_number or "").strip()
+                    and any(
+                        part.part_number.strip().upper()
+                        in incoming_part_numbers
+                        for part in order.parts
+                    )
+                )
+            ]
+
+            # Do not create duplicates when matching blank
+            # Supplier Orders cannot be resolved safely.
+            if blank_orders:
+
+                if matching_orders or len(blank_orders) > 1:
+
+                    warnings.append(
+                        f"{identifier}: Conflicting GM Supplier "
+                        "Orders with blank Order Numbers found. "
+                        "Manual review required."
+                    )
+
+                    skipped_orders += 1
+                    continue
+
+                matching_orders = blank_orders
+                matched_blank_order = True
+
             # Do not guess when multiple orders match.
             if len(matching_orders) > 1:
 
@@ -1980,8 +2022,12 @@ def import_pbs_orders():
 
                 parts_order = matching_orders[0]
 
-                # Skip orders that have already been verified.
-                if not parts_order.created_from_receipt:
+                # Skip previously verified orders unless
+                # matching a manually created blank GM Order.
+                if (
+                    not parts_order.created_from_receipt
+                    and not matched_blank_order
+                ):
 
                     skipped_orders += 1
                     continue
@@ -2083,6 +2129,7 @@ def import_pbs_orders():
 
                     warnings.extend(reconciliation_errors)
 
+                    parts_order.created_from_receipt = True
                     work_item.requires_order_verification = True
 
                     skipped_orders += 1
@@ -2126,6 +2173,12 @@ def import_pbs_orders():
                         db.session.add(part)
 
                         created_parts += 1
+
+                # Populate the blank GM Order Number only
+                # after successful reconciliation.
+                if matched_blank_order:
+
+                    parts_order.order_number = order_number
 
                 # Mark this Supplier Order as verified.
                 parts_order.created_from_receipt = False
@@ -2611,74 +2664,163 @@ def import_pbs_receipts():
                     get_receiving_status(work_item)
                 )
 
-            # Find the matching GM Supplier Order.
-            matching_orders = [
+            # Find all GM Supplier Orders for this Work Item.
+            gm_orders = [
                 order
                 for order in work_item.parts_orders
-                if (
-                    order.supplier.strip().upper() == "GM"
-                    and (order.order_number or "").strip()
-                    == order_number
-                )
+                if order.supplier.strip().upper() == "GM"
             ]
 
-            # Do not guess when multiple orders match.
-            if len(matching_orders) > 1:
-
-                warnings.append(
-                    f"{identifier}: Multiple matching GM "
-                    "Supplier Orders found. "
-                    "Manual review required."
-                )
-
-                skipped += 1
-                continue
-
-            # Create a missing GM Supplier Order.
-            if not matching_orders:
-
-                parts_order = PartsOrder(
-                    work_item=work_item,
-                    supplier="GM",
-                    order_number=order_number,
-                    created_from_receipt=True
-                )
-
-                db.session.add(parts_order)
-                db.session.flush()
-
-                work_item.requires_order_verification = True
-
-                supplier_orders_created += 1
-
-            else:
-
-                parts_order = matching_orders[0]
-
-            # Find the part within the matching GM order.
+            # Find matching parts across all GM Supplier Orders,
+            # regardless of the Supplier Order Number.
             matching_parts = [
                 part
-                for part in parts_order.parts
+                for order in gm_orders
+                for part in order.parts
                 if (
                     part.part_number.strip().upper()
                     == part_number.strip().upper()
                 )
             ]
 
-            # Do not guess when multiple parts match.
+            # If multiple parts match, use the PBS Order Number
+            # to identify the correct Part Line.
             if len(matching_parts) > 1:
 
-                warnings.append(
-                    f"{identifier}: Multiple matching parts "
-                    "found. Manual review required."
-                )
+                exact_matches = [
+                    part
+                    for part in matching_parts
+                    if (
+                        (part.parts_order.order_number or "").strip()
+                        == order_number
+                    )
+                ]
 
-                skipped += 1
-                continue
+                if len(exact_matches) == 1:
 
-            # Create a missing Part Line.
-            if not matching_parts:
+                    matching_parts = exact_matches
 
+                else:
+
+                    warnings.append(
+                        f"{identifier}: Multiple matching GM "
+                        "parts found. Manual review required."
+                    )
+
+                    skipped += 1
+                    continue
+
+            # Use the existing Part Line whenever possible.
+            if matching_parts:
+
+                part = matching_parts[0]
+                parts_order = part.parts_order
+
+                # Check whether the existing Supplier Order
+                # Number is blank.
+                if not (parts_order.order_number or "").strip():
+
+                    # Collect all Part Numbers on this order.
+                    existing_part_numbers = {
+                        existing_part.part_number.strip().upper()
+                        for existing_part in parts_order.parts
+                    }
+
+                    # Find the PBS Order Numbers associated with
+                    # each of these parts in the current report.
+                    reported_order_numbers = defaultdict(set)
+
+                    for receipt_record in records:
+
+                        if (
+                            receipt_record["item_type"] == item_type
+                            and receipt_record["item_number"] == item_number
+                        ):
+
+                            normalized_number = (
+                                receipt_record["part_number"]
+                                .strip().upper()
+                            )
+
+                            if normalized_number in existing_part_numbers:
+
+                                reported_order_numbers[
+                                    normalized_number
+                                ].add(
+                                    receipt_record["order_number"]
+                                )
+
+                    # Only populate the blank Order Number when
+                    # every part on the order can be associated
+                    # with the same PBS Order Number.
+                    can_assign_order_number = all(
+                        reported_order_numbers[number] == {order_number}
+                        for number in existing_part_numbers
+                    )
+
+                    # Avoid creating duplicate Supplier Order Numbers.
+                    order_number_exists = any(
+                        order.id != parts_order.id
+                        and (order.order_number or "").strip()
+                        == order_number
+                        for order in gm_orders
+                    )
+
+                    if (
+                        can_assign_order_number
+                        and not order_number_exists
+                    ):
+
+                        parts_order.order_number = order_number
+
+            else:
+
+                # No matching GM Part Line exists.
+                # Look for an existing Supplier Order using
+                # the PBS Order Number.
+                matching_orders = [
+                    order
+                    for order in gm_orders
+                    if (
+                        (order.order_number or "").strip()
+                        == order_number
+                    )
+                ]
+
+                # Do not guess when multiple orders match.
+                if len(matching_orders) > 1:
+
+                    warnings.append(
+                        f"{identifier}: Multiple matching GM "
+                        "Supplier Orders found. "
+                        "Manual review required."
+                    )
+
+                    skipped += 1
+                    continue
+
+                if matching_orders:
+
+                    parts_order = matching_orders[0]
+
+                else:
+
+                    # Create a missing GM Supplier Order.
+                    parts_order = PartsOrder(
+                        work_item=work_item,
+                        supplier="GM",
+                        order_number=order_number,
+                        created_from_receipt=True
+                    )
+
+                    db.session.add(parts_order)
+                    db.session.flush()
+
+                    work_item.requires_order_verification = True
+
+                    supplier_orders_created += 1
+
+                # Create the missing Part Line.
                 part = PartLine(
                     parts_order=parts_order,
                     part_number=part_number,
@@ -2694,10 +2836,6 @@ def import_pbs_receipts():
                 work_item.requires_order_verification = True
 
                 part_lines_created += 1
-
-            else:
-
-                part = matching_parts[0]
 
             # Compare the ordered quantities.
             if quantity_ordered != part.quantity_ordered:
