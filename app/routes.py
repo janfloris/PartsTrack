@@ -588,6 +588,55 @@ def update_work_item_details(item_id):
         url_for("main.work_item_details", item_id=item_id)
     )
 
+@main.route("/work-item/<int:item_id>/verify", methods=["POST"])
+@login_required
+def verify_work_item(item_id):
+
+    work_item = db.get_or_404(WorkItem, item_id)
+
+    # Prevent verifying an already verified Work Item.
+    if not work_item.requires_order_verification:
+        flash("This Work Item is already verified.", "info")
+
+        return redirect(
+            url_for("main.work_item_details", item_id=item_id)
+        )
+
+    try:
+        # Mark all associated Supplier Orders as verified.
+        for order in work_item.parts_orders:
+            order.created_from_receipt = False
+
+        # Remove the Work Item verification requirement.
+        work_item.requires_order_verification = False
+
+        # Generate notifications if all parts are received.
+        # The existing function excludes archived Work Items.
+        notify_when_green(work_item, "Red")
+
+        db.session.commit()
+
+        flash(
+            f"{work_item.type} {work_item.number} "
+            "has been successfully verified.",
+            "success"
+        )
+
+    except Exception:
+        db.session.rollback()
+
+        current_app.logger.exception(
+            "Manual Work Item verification failed."
+        )
+
+        flash(
+            "An error occurred while verifying the Work Item.",
+            "danger"
+        )
+
+    return redirect(
+        url_for("main.work_item_details", item_id=item_id)
+    )
 
 @main.route("/work-item/<int:item_id>/add-order", methods=["POST"])
 @login_required
@@ -2211,13 +2260,13 @@ def read_pbs_receipt(file_bytes):
         "inv": "Invoice",
         "invoice": "Invoice",
         "wo": "Work Order",
-        "so": "Work Order",
         "ro": "Work Order",
         "work order": "Work Order",
         "service order": "Work Order",
         "quote": "Quote",
         "quo": "Quote",
-        "qt": "Quote"
+        "qt": "Quote",
+        "": "Quote"
     }
 
     records = []
