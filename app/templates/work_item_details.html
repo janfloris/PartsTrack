@@ -302,6 +302,9 @@
                 {% endif %}
             </div>
 
+            <div class="d-flex align-items-center gap-2">
+
+                <!-- Edit Supplier Order -->
                 <a href="{{ url_for('main.edit_parts_order', order_id=order.id) }}"
                 class="btn btn-sm btn-outline-primary"
                 title="Edit Supplier Order">
@@ -310,6 +313,29 @@
                     Edit Order
 
                 </a>
+
+                <!-- Delete Supplier Order -->
+                <form method="POST"
+                    action="{{ url_for('main.delete_parts_order', order_id=order.id) }}"
+                    class="d-inline"
+                    onsubmit="return confirm('Are you sure you want to permanently delete this Supplier Order and ALL of its associated parts? This action cannot be undone.');">
+
+                    <input type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}">
+
+                    <button type="submit"
+                            class="btn btn-sm btn-outline-danger"
+                            title="Delete Supplier Order">
+
+                        <i class="bi bi-trash"></i>
+                        Delete Order
+
+                    </button>
+
+                </form>
+
+            </div>
 
             </div>
 

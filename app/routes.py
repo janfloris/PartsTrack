@@ -1001,6 +1001,65 @@ def delete_part(part_id):
         )
     )
 
+@main.route("/parts-order/<int:order_id>/delete", methods=["POST"])
+@login_required
+def delete_parts_order(order_id):
+
+    parts_order = db.get_or_404(PartsOrder, order_id)
+
+    work_item = parts_order.work_item
+    work_item_id = work_item.id
+    order_number = parts_order.order_number or "N/A"
+    supplier = parts_order.supplier
+
+    # Record the current status before deleting the order.
+    previous_status = get_receiving_status(work_item)
+    was_unverified = work_item.requires_order_verification
+
+    try:
+        # Delete the Supplier Order and all associated Parts.
+        db.session.delete(parts_order)
+        db.session.flush()
+
+        # Reload the remaining Supplier Orders.
+        db.session.expire(work_item, ["parts_orders"])
+
+        # Recalculate the Work Item verification requirement.
+        work_item.requires_order_verification = any(
+            order.created_from_receipt
+            for order in work_item.parts_orders
+        )
+
+        # Generate notifications if the remaining parts
+        # are fully received and the Work Item is verified.
+        if was_unverified and not work_item.requires_order_verification:
+            notify_when_green(work_item, "Red")
+        else:
+            notify_when_green(work_item, previous_status)
+
+        db.session.commit()
+
+        flash(
+            f"Supplier Order {order_number} ({supplier}) "
+            "and all associated parts deleted successfully.",
+            "success"
+        )
+
+    except Exception:
+        db.session.rollback()
+
+        current_app.logger.exception(
+            "Supplier Order deletion failed."
+        )
+
+        flash(
+            "An error occurred while deleting the Supplier Order.",
+            "danger"
+        )
+
+    return redirect(
+        url_for("main.work_item_details", item_id=work_item_id)
+    )
 
 # Edit Supplier Order details (Supplier, Order Number, Notes)
 @main.route("/parts-order/<int:order_id>/edit", methods=["GET", "POST"])
