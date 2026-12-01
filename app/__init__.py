@@ -23,14 +23,17 @@ def load_user(user_id):
         return None
 
 
-def create_app():
+def create_app(test_config=None):
     app = Flask(__name__)
     app.config.from_object(Config)
 
+    app.config["WTF_CSRF_ENABLED"] = True
+
+    if test_config is not None:
+        app.config.update(test_config)
+
     db.init_app(app)
     login_manager.init_app(app)
-    
-    app.config['WTF_CSRF_ENABLED'] = True
     csrf.init_app(app)
 
     from app import models

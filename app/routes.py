@@ -56,15 +56,10 @@ def admin_required(view_function):
     return wrapped_view
 
 
+
 @main.before_request
 def require_login():
-    if request.endpoint == "main.login":
-        return None
-
-    if not current_user.is_authenticated:
-        return redirect(url_for("main.login"))
-
-    if not current_user.is_active:
+    if not current_user.is_anonymous and not current_user.is_active:
         logout_user()
         flash(
             "Your account has been deactivated. "
@@ -72,6 +67,13 @@ def require_login():
             "danger"
         )
         return redirect(url_for("main.login"))
+
+    if request.endpoint == "main.login":
+        return None
+
+    if not current_user.is_authenticated:
+        return redirect(url_for("main.login"))
+
 
 
 @main.route("/login", methods=["GET", "POST"])
@@ -118,27 +120,8 @@ def dashboard():
     # Calculate status and counts for all active Work Items
     for item in work_items:
 
-        total_ordered = sum(
-            part.quantity_ordered
-            for order in item.parts_orders
-            for part in order.parts
-        )
-
-        total_received = sum(
-            part.quantity_received
-            for order in item.parts_orders
-            for part in order.parts
-        )
-
         # Calculate the actual parts receiving status
-        if total_ordered == 0 or total_received == 0:
-            item.parts_status = "Red"
-
-        elif total_received >= total_ordered:
-            item.parts_status = "Green"
-
-        else:
-            item.parts_status = "Yellow"
+        item.parts_status = get_receiving_status(item)
         
         # Appointment date takes priority for dashboard display
         if item.appointment_date is not None:
@@ -209,14 +192,7 @@ def work_item_details(item_id):
         for part in order.parts
     )
 
-    if total_ordered == 0 or total_received == 0:
-        status = "Red"
-
-    elif total_received >= total_ordered:
-        status = "Green"
-
-    else:
-        status = "Yellow"
+    status = get_receiving_status(work_item)
 
     return render_template(
         "work_item_details.html",
@@ -1409,26 +1385,30 @@ def toggle_user_active(user_id):
     return redirect(url_for("main.manage_users"))
 
 
+
 def get_receiving_status(work_item):
-    total_ordered = sum(
-        part.quantity_ordered
+    parts = [
+        part
         for order in work_item.parts_orders
         for part in order.parts
+    ]
+
+    total_ordered = sum(
+        part.quantity_ordered for part in parts
     )
 
     total_received = sum(
-        part.quantity_received
-        for order in work_item.parts_orders
-        for part in order.parts
+        part.quantity_received for part in parts
     )
 
     if total_ordered == 0 or total_received == 0:
         return "Red"
 
-    if total_received >= total_ordered:
+    if all(part.is_fully_received for part in parts):
         return "Green"
 
     return "Yellow"
+
 
 
 def notify_when_green(work_item, previous_status):
@@ -1913,14 +1893,46 @@ def import_pbs_orders():
                 f"GM Order #{order_number}"
             )
 
+            # Identify duplicate incoming Part Numbers.
+            seen_part_numbers = set()
+            duplicate_part_numbers = set()
+
+            for part_data in parts:
+
+                normalized_number = (
+                    part_data["part_number"].strip().upper()
+                )
+
+                if normalized_number in seen_part_numbers:
+                    duplicate_part_numbers.add(normalized_number)
+
+                seen_part_numbers.add(normalized_number)
+
+            duplicate_warnings = [
+                f"{identifier}, Part #{part_number}: "
+                "Multiple matching parts in the "
+                "PBS Order Report."
+                for part_number in sorted(duplicate_part_numbers)
+            ]
+
+
             # Find the matching Work Item.
             work_item = WorkItem.query.filter_by(
                 number=item_number,
                 type=item_type
             ).first()
 
+            # Reject duplicate parts before creating a Work Item.
+            if not work_item and duplicate_warnings:
+
+                warnings.extend(duplicate_warnings)
+
+                skipped_orders += 1
+                continue
+
             # Create the Work Item if it does not exist.
             if not work_item:
+
 
                 work_item = WorkItem(
                     number=item_number,
@@ -2004,6 +2016,15 @@ def import_pbs_orders():
                     "Supplier Orders found. "
                     "Manual review required."
                 )
+
+                skipped_orders += 1
+                continue
+
+            # Reject duplicate parts before creating a new
+            # Supplier Order for an existing Work Item.
+            if not matching_orders and duplicate_warnings:
+
+                warnings.extend(duplicate_warnings)
 
                 skipped_orders += 1
                 continue
