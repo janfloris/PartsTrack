@@ -1092,3 +1092,211 @@ def test_unauthenticated_order_import_blocked(
     assert WorkItem.query.count() == 0
     assert PartsOrder.query.count() == 0
     assert PartLine.query.count() == 0
+
+
+# --------------------------------------------------
+# UT-002 - Duplicate Incoming Part Numbers
+# --------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "duplicate_part_number",
+    ["PART-1", "part-1", "  PART-1  "]
+)
+def test_duplicate_parts_in_new_order_rejected(
+    app,
+    authenticated_client,
+    duplicate_part_number
+):
+    import_order(
+        authenticated_client,
+        [
+            order_row(part_number="PART-1", quantity=2),
+            order_row(
+                part_number=duplicate_part_number,
+                quantity=1
+            )
+        ]
+    )
+
+    assert_import_warning(
+        authenticated_client,
+        "Multiple matching parts in the PBS Order Report"
+    )
+
+    assert WorkItem.query.count() == 0
+    assert PartsOrder.query.count() == 0
+    assert PartLine.query.count() == 0
+
+
+def test_same_part_number_allowed_on_different_work_items(
+    app,
+    authenticated_client
+):
+    import_order(
+        authenticated_client,
+        [
+            order_row(
+                reference="Service Order # 1001",
+                part_number="PART-1",
+                quantity=2
+            ),
+            order_row(
+                reference="Service Order # 1002",
+                part_number="PART-1",
+                quantity=3
+            )
+        ]
+    )
+
+    assert_import_success(authenticated_client)
+
+    assert WorkItem.query.count() == 2
+    assert PartsOrder.query.count() == 2
+    assert PartLine.query.count() == 2
+
+    for number, quantity in [("1001", 2), ("1002", 3)]:
+
+        work_item = WorkItem.query.filter_by(
+            number=number,
+            type="Work Order"
+        ).one()
+
+        assert len(work_item.parts_orders) == 1
+
+        order = work_item.parts_orders[0]
+
+        assert order.order_number == "ORDER-1"
+        assert len(order.parts) == 1
+
+        part = order.parts[0]
+
+        assert part.part_number == "PART-1"
+        assert part.quantity_ordered == quantity
+
+
+def test_same_part_number_allowed_on_different_work_item_types(
+    app,
+    authenticated_client
+):
+    import_order(
+        authenticated_client,
+        [
+            order_row(
+                reference="Service Order # 1001",
+                part_number="PART-1"
+            ),
+            order_row(
+                reference="Estimate # 1001",
+                part_number="PART-1"
+            )
+        ]
+    )
+
+    assert_import_success(authenticated_client)
+
+    assert WorkItem.query.count() == 2
+    assert PartsOrder.query.count() == 2
+    assert PartLine.query.count() == 2
+
+
+def test_multiple_quantity_creates_single_part_line(
+    app,
+    authenticated_client
+):
+    import_order(
+        authenticated_client,
+        [
+            order_row(
+                part_number="PART-1",
+                quantity=5
+            )
+        ]
+    )
+
+    assert_import_success(authenticated_client)
+
+    assert PartLine.query.count() == 1
+
+    part = PartLine.query.one()
+
+    assert part.quantity_ordered == 5
+    assert part.quantity_received == 0
+
+
+def test_duplicate_order_does_not_prevent_valid_order_import(
+    app,
+    authenticated_client
+):
+    import_order(
+        authenticated_client,
+        [
+            order_row(
+                reference="Service Order # 1001",
+                part_number="PART-1",
+                quantity=2
+            ),
+            order_row(
+                reference="Service Order # 1001",
+                part_number="PART-1",
+                quantity=1
+            ),
+            order_row(
+                reference="Service Order # 1002",
+                part_number="PART-1",
+                quantity=4
+            )
+        ]
+    )
+
+    assert_import_warning(
+        authenticated_client,
+        "Multiple matching parts in the PBS Order Report"
+    )
+
+    assert WorkItem.query.count() == 1
+    assert PartsOrder.query.count() == 1
+    assert PartLine.query.count() == 1
+
+    work_item = WorkItem.query.one()
+    part = PartLine.query.one()
+
+    assert work_item.number == "1002"
+    assert part.quantity_ordered == 4
+
+
+def test_duplicate_order_preserves_existing_work_item(
+    app,
+    authenticated_client
+):
+    work_item = make_work_item()
+
+    db.session.commit()
+
+    work_item_id = work_item.id
+
+    import_order(
+        authenticated_client,
+        [
+            order_row(part_number="PART-1"),
+            order_row(part_number="PART-1")
+        ]
+    )
+
+    assert_import_warning(
+        authenticated_client,
+        "Multiple matching parts in the PBS Order Report"
+    )
+
+    assert WorkItem.query.count() == 1
+    assert PartsOrder.query.count() == 0
+    assert PartLine.query.count() == 0
+
+    assert db.session.get(
+        WorkItem,
+        work_item_id
+    ) is not None
+
+    assert work_item.customer == "EXISTING CUSTOMER"
+    assert work_item.requires_order_verification is False
+

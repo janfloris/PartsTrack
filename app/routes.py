@@ -1893,14 +1893,46 @@ def import_pbs_orders():
                 f"GM Order #{order_number}"
             )
 
+            # Identify duplicate incoming Part Numbers.
+            seen_part_numbers = set()
+            duplicate_part_numbers = set()
+
+            for part_data in parts:
+
+                normalized_number = (
+                    part_data["part_number"].strip().upper()
+                )
+
+                if normalized_number in seen_part_numbers:
+                    duplicate_part_numbers.add(normalized_number)
+
+                seen_part_numbers.add(normalized_number)
+
+            duplicate_warnings = [
+                f"{identifier}, Part #{part_number}: "
+                "Multiple matching parts in the "
+                "PBS Order Report."
+                for part_number in sorted(duplicate_part_numbers)
+            ]
+
+
             # Find the matching Work Item.
             work_item = WorkItem.query.filter_by(
                 number=item_number,
                 type=item_type
             ).first()
 
+            # Reject duplicate parts before creating a Work Item.
+            if not work_item and duplicate_warnings:
+
+                warnings.extend(duplicate_warnings)
+
+                skipped_orders += 1
+                continue
+
             # Create the Work Item if it does not exist.
             if not work_item:
+
 
                 work_item = WorkItem(
                     number=item_number,
@@ -1984,6 +2016,15 @@ def import_pbs_orders():
                     "Supplier Orders found. "
                     "Manual review required."
                 )
+
+                skipped_orders += 1
+                continue
+
+            # Reject duplicate parts before creating a new
+            # Supplier Order for an existing Work Item.
+            if not matching_orders and duplicate_warnings:
+
+                warnings.extend(duplicate_warnings)
 
                 skipped_orders += 1
                 continue
