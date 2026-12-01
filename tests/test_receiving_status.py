@@ -71,3 +71,73 @@ def test_receiving_status(orders, expected):
     work_item = make_work_item(orders)
 
     assert get_receiving_status(work_item) == expected
+
+
+@pytest.mark.parametrize(
+    "quantities, expected",
+    [
+        ([(2, 3), (1, 0)], "Yellow"),
+        ([(2, 5), (3, 0)], "Yellow"),
+        ([(5, 7), (5, 3)], "Yellow"),
+        ([(2, 3), (1, 1)], "Green"),
+        ([(5, 7), (5, 5)], "Green")
+    ]
+)
+def test_over_received_parts_do_not_mask_missing_parts(
+    quantities,
+    expected
+):
+    work_item = WorkItem(
+        number="TEST-1001",
+        type="Work Order",
+        customer="TEST CUSTOMER"
+    )
+
+    order = PartsOrder(
+        work_item=work_item,
+        supplier="GM"
+    )
+
+    for index, (ordered, received) in enumerate(quantities):
+        PartLine(
+            parts_order=order,
+            part_number=f"PART-{index + 1}",
+            quantity_ordered=ordered,
+            quantity_received=received
+        )
+
+    assert get_receiving_status(work_item) == expected
+
+
+def test_over_received_part_does_not_mask_missing_part_in_another_order():
+    work_item = WorkItem(
+        number="TEST-1002",
+        type="Work Order",
+        customer="TEST CUSTOMER"
+    )
+
+    order1 = PartsOrder(
+        work_item=work_item,
+        supplier="GM"
+    )
+
+    order2 = PartsOrder(
+        work_item=work_item,
+        supplier="OTHER SUPPLIER"
+    )
+
+    PartLine(
+        parts_order=order1,
+        part_number="PART-1",
+        quantity_ordered=2,
+        quantity_received=3
+    )
+
+    PartLine(
+        parts_order=order2,
+        part_number="PART-2",
+        quantity_ordered=1,
+        quantity_received=0
+    )
+
+    assert get_receiving_status(work_item) == "Yellow"

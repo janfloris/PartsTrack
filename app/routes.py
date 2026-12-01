@@ -120,27 +120,8 @@ def dashboard():
     # Calculate status and counts for all active Work Items
     for item in work_items:
 
-        total_ordered = sum(
-            part.quantity_ordered
-            for order in item.parts_orders
-            for part in order.parts
-        )
-
-        total_received = sum(
-            part.quantity_received
-            for order in item.parts_orders
-            for part in order.parts
-        )
-
         # Calculate the actual parts receiving status
-        if total_ordered == 0 or total_received == 0:
-            item.parts_status = "Red"
-
-        elif total_received >= total_ordered:
-            item.parts_status = "Green"
-
-        else:
-            item.parts_status = "Yellow"
+        item.parts_status = get_receiving_status(item)
         
         # Appointment date takes priority for dashboard display
         if item.appointment_date is not None:
@@ -211,14 +192,7 @@ def work_item_details(item_id):
         for part in order.parts
     )
 
-    if total_ordered == 0 or total_received == 0:
-        status = "Red"
-
-    elif total_received >= total_ordered:
-        status = "Green"
-
-    else:
-        status = "Yellow"
+    status = get_receiving_status(work_item)
 
     return render_template(
         "work_item_details.html",
@@ -1411,26 +1385,30 @@ def toggle_user_active(user_id):
     return redirect(url_for("main.manage_users"))
 
 
+
 def get_receiving_status(work_item):
-    total_ordered = sum(
-        part.quantity_ordered
+    parts = [
+        part
         for order in work_item.parts_orders
         for part in order.parts
+    ]
+
+    total_ordered = sum(
+        part.quantity_ordered for part in parts
     )
 
     total_received = sum(
-        part.quantity_received
-        for order in work_item.parts_orders
-        for part in order.parts
+        part.quantity_received for part in parts
     )
 
     if total_ordered == 0 or total_received == 0:
         return "Red"
 
-    if total_received >= total_ordered:
+    if all(part.is_fully_received for part in parts):
         return "Green"
 
     return "Yellow"
+
 
 
 def notify_when_green(work_item, previous_status):
