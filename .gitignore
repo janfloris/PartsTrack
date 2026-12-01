@@ -17,3 +17,9 @@ __pycache__/
 # Environment-specific configuration
 config.py
 config.py.production-backup
+
+# Automated testing
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/

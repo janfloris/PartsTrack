@@ -56,15 +56,10 @@ def admin_required(view_function):
     return wrapped_view
 
 
+
 @main.before_request
 def require_login():
-    if request.endpoint == "main.login":
-        return None
-
-    if not current_user.is_authenticated:
-        return redirect(url_for("main.login"))
-
-    if not current_user.is_active:
+    if not current_user.is_anonymous and not current_user.is_active:
         logout_user()
         flash(
             "Your account has been deactivated. "
@@ -72,6 +67,13 @@ def require_login():
             "danger"
         )
         return redirect(url_for("main.login"))
+
+    if request.endpoint == "main.login":
+        return None
+
+    if not current_user.is_authenticated:
+        return redirect(url_for("main.login"))
+
 
 
 @main.route("/login", methods=["GET", "POST"])
