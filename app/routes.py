@@ -2373,6 +2373,7 @@ def read_pbs_receipt(file_bytes):
         "invoice": "Invoice",
         "wo": "Work Order",
         "ro": "Work Order",
+        "so": "Work Order",
         "work order": "Work Order",
         "service order": "Work Order",
         "quote": "Quote",
