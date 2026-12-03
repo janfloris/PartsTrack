@@ -256,8 +256,8 @@
 
     </div>
 
-    <!-- Verification Filter -->
-    <div class="d-flex justify-content-end mb-3">
+    <!-- Work Item Filters -->
+    <div class="d-grid justify-content-end mb-3">
 
         <div class="form-check">
 
@@ -269,7 +269,23 @@
                 for="unverifiedOnly">
 
                 <i class="bi bi-exclamation-triangle text-warning"></i>
-                Unverified Orders Only
+                Unverified Only
+
+            </label>
+
+        </div>
+
+        <div class="form-check">
+
+            <input type="checkbox"
+                class="form-check-input"
+                id="notesOnly">
+
+            <label class="form-check-label"
+                for="notesOnly">
+
+                <i class="bi bi-book text-primary"></i>
+                Notes Only
 
             </label>
 
@@ -307,7 +323,8 @@
 
                         <tr class="work-item-row"
                             data-status="{{ item.receiving_status }}"
-                            data-unverified="{{ 'true' if item.requires_order_verification else 'false' }}">
+                            data-unverified="{{ 'true' if item.requires_order_verification else 'false' }}"
+                            data-has-notes="{{ 'true' if (item.notes or '')|trim else 'false' }}">
 
                             <!-- Work Item Number -->
                             <td>
@@ -1160,7 +1177,9 @@
     const statusCheckboxes = document.querySelectorAll(".status-filter");
     const selectAllStatuses = document.getElementById("selectAllStatuses");
     const unverifiedOnly = document.getElementById("unverifiedOnly");
-    const VERIFICATION_STORAGE_KEY = "partstrack_unverified_only";    
+    const notesOnly = document.getElementById("notesOnly");
+    const VERIFICATION_STORAGE_KEY = "partstrack_unverified_only";
+    const NOTES_STORAGE_KEY = "partstrack_notes_only";
     const workItemRows = document.querySelectorAll(".work-item-row");
 
     // Browser storage key
@@ -1178,13 +1197,15 @@
         selectAllStatuses.checked = true;
         selectAllStatuses.indeterminate = false;
 
-        // Reset the verification filter.
+        // Reset the verification and notes filters.
         unverifiedOnly.checked = false;
+        notesOnly.checked = false;
 
         localStorage.setItem(
             VERIFICATION_STORAGE_KEY,
             "false"
         );
+        localStorage.setItem(NOTES_STORAGE_KEY, "false");
 
         // Save the new selections.
         saveStatusFilters();
@@ -1243,14 +1264,20 @@
             const isUnverified =
                 row.dataset.unverified === "true";
 
+            const hasNotes =
+                row.dataset.hasNotes === "true";
+
             const matchesStatus =
                 selectedStatuses.includes(status);
 
             const matchesVerification =
                 !unverifiedOnly.checked || isUnverified;
 
+            const matchesNotes =
+                !notesOnly.checked || hasNotes;
+
             row.style.display =
-                matchesStatus && matchesVerification
+                matchesStatus && matchesVerification && matchesNotes
                     ? ""
                     : "none";
 
@@ -1300,12 +1327,26 @@
 
     });
 
+    notesOnly.addEventListener("change", function () {
+
+        localStorage.setItem(
+            NOTES_STORAGE_KEY,
+            notesOnly.checked ? "true" : "false"
+        );
+
+        filterWorkItems();
+
+    });
+
     // Restore saved status selections.
     restoreStatusFilters();
 
     // Restore the verification filter.
     unverifiedOnly.checked =
         localStorage.getItem(VERIFICATION_STORAGE_KEY) === "true";
+
+    notesOnly.checked =
+        localStorage.getItem(NOTES_STORAGE_KEY) === "true";
 
     // Apply the restored filters.
     filterWorkItems();
