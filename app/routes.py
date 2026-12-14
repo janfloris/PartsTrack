@@ -1556,6 +1556,18 @@ def notifications():
     )
 
 
+@main.post("/notifications/clear")
+@login_required
+def clear_notifications():
+    Notification.query.filter_by(user_id=current_user.id).delete()
+    db.session.commit()
+
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return jsonify({"success": True, "unread_count": 0})
+
+    return redirect(url_for("main.notifications"))
+
+
 @main.route("/notifications/<int:notification_id>/read", methods=["POST"])
 @login_required
 def mark_notification_read(notification_id):

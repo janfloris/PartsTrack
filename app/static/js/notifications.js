@@ -1,14 +1,13 @@
 
 document.addEventListener("DOMContentLoaded", () => {
-    if (!("Notification" in window)) {
-        return;
-    }
+    const supportsDesktopNotifications = "Notification" in window;
+    let notificationChanges = 0;
 
     const enableButton = document.getElementById(
         "enable-notifications"
     );
 
-    if (enableButton) {
+    if (enableButton && supportsDesktopNotifications) {
         if (Notification.permission === "granted") {
             enableButton.textContent = "Desktop Notifications Enabled";
             enableButton.disabled = true;
@@ -32,13 +31,14 @@ document.addEventListener("DOMContentLoaded", () => {
     // Dismiss notifications without leaving the current page.
     document.addEventListener("submit", async (event) => {
         const form = event.target.closest(
-            ".dismiss-notification-form"
+            ".dismiss-notification-form, .clear-notifications-form"
         );
 
-        if (!form) return;
+        if (!form || event.defaultPrevented) return;
 
         event.preventDefault();
 
+        const clearAll = form.classList.contains("clear-notifications-form");
         const button = form.querySelector("button[type='submit']");
         const notificationElement = form.closest(
             "[data-notification-id]"
@@ -57,10 +57,18 @@ document.addEventListener("DOMContentLoaded", () => {
             });
 
             if (!response.ok) {
-                throw new Error("Unable to dismiss notification");
+                throw new Error("Unable to update notifications");
             }
 
             const data = await response.json();
+
+            if (!form.isConnected) return;
+            notificationChanges++;
+
+            if (clearAll && document.getElementById("notification-history")) {
+                window.location.reload();
+                return;
+            }
 
             // Remove the notification from the dropdown.
             if (notificationElement) {
@@ -84,6 +92,13 @@ document.addEventListener("DOMContentLoaded", () => {
             );
 
             if (dropdown) {
+                if (clearAll) {
+                    dropdown.querySelectorAll("[data-notification-id]").forEach(
+                        element => element.remove()
+                    );
+                    form.remove();
+                }
+
                 const newBadge = Array.from(
                     dropdown.querySelectorAll(".badge")
                 ).find(element =>
@@ -116,12 +131,15 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
         } catch (error) {
-            console.error("Notification dismissal failed:", error);
-            alert("Unable to dismiss notification. Please try again.");
+            if (!form.isConnected) return;
+            console.error("Notification update failed:", error);
+            alert("Unable to update notifications. Please try again.");
 
             if (button) button.disabled = false;
         }
     });
+
+    if (!supportsDesktopNotifications) return;
 
     // Prevent duplicate notification checks across open tabs.
     const shownNotifications = new Set();
@@ -131,6 +149,7 @@ document.addEventListener("DOMContentLoaded", () => {
     async function checkNotifications() {
         if (checking) return;
         checking = true;
+        const changesAtStart = notificationChanges;
 
         try {
             const response = await fetch("/notifications/check", {
@@ -140,6 +159,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!response.ok) return;
 
             const data = await response.json();
+            if (changesAtStart !== notificationChanges) return;
 
             // Update the notification bell count.
             const badge = document.getElementById(
