@@ -342,6 +342,41 @@ def test_marking_read_twice_is_safe(
 # --------------------------------------------------
 
 
+@pytest.mark.parametrize("ajax", [False, True])
+def test_clear_all_notifications_only_removes_current_users_notifications(authenticated_client, ajax):
+    user = get_current_user()
+    other_user = make_user()
+    work_item = make_work_item()
+    make_notification(user, work_item)
+    make_notification(user, work_item, is_read=True)
+    other_notification = make_notification(other_user, work_item)
+    db.session.commit()
+    other_notification_id = other_notification.id
+    work_item_id = work_item.id
+
+    page = authenticated_client.get("/notifications")
+    assert b'action="/notifications/clear"' in page.data
+    assert authenticated_client.get("/notifications/clear").status_code == 405
+
+    dashboard = authenticated_client.get("/")
+    assert b'class="clear-notifications-form' in dashboard.data
+
+    if ajax:
+        response = authenticated_client.post(
+            "/notifications/clear", headers={"X-Requested-With": "XMLHttpRequest"}
+        )
+        assert response.json == {"success": True, "unread_count": 0}
+        page = authenticated_client.get("/notifications")
+    else:
+        page = authenticated_client.post("/notifications/clear", follow_redirects=True)
+    assert page.status_code == 200
+    assert b"You don't have any notifications yet." in page.data
+    assert b'action="/notifications/clear"' not in page.data
+    assert authenticated_client.get("/notifications/check").json["unread_count"] == 0
+    assert Notification.query.one().id == other_notification_id
+    assert db.session.get(WorkItem, work_item_id) is not None
+
+
 def test_user_can_dismiss_notification(
     app,
     authenticated_client

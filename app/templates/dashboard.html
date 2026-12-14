@@ -152,136 +152,121 @@
     {% endwith %}
 
     <!-- Dashboard Counters -->
-    <div class="row mb-4">
+    <div class="row row-cols-2 row-cols-sm-3 row-cols-xl-6 g-2 mb-3">
 
         <!-- Active Work Items / Select All -->
-        <div class="col-md">
-            <div class="card shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <h6 class="text-muted">Active Work Items</h6>
+        <div class="col">
+            <div class="card shadow-sm h-100">
+                <div class="card-body p-2">
+                    <div class="d-flex justify-content-between align-items-start gap-1">
+                        <h6 class="small text-muted mb-1">Active Work Items</h6>
                         <input type="checkbox"
-                               class="form-check-input status-filter-all"
+                               class="form-check-input flex-shrink-0 status-filter-all"
                                id="selectAllStatuses"
                                checked
                                title="Select All Statuses"
                                aria-label="Select All Statuses">
                     </div>
-                    <h3>{{ total_items }}</h3>
+                    <p class="h5 mb-0">{{ total_items }}</p>
                 </div>
             </div>
         </div>
 
         <!-- Fully Received -->
-        <div class="col-md">
-            <div class="card shadow-sm border-success">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <h6 class="text-muted">All Parts Received</h6>
+        <div class="col">
+            <div class="card shadow-sm h-100 border-success">
+                <div class="card-body p-2">
+                    <div class="d-flex justify-content-between align-items-start gap-1">
+                        <h6 class="small text-muted mb-1">All Parts Received</h6>
                         <input type="checkbox"
-                               class="form-check-input status-filter"
+                               class="form-check-input flex-shrink-0 status-filter"
                                value="Green"
                                checked
                                title="Show Fully Received"
                                aria-label="Show Fully Received">
                     </div>
-                    <h3 class="text-success">{{ green_count }}</h3>
+                    <p class="h5 mb-0 text-success">{{ green_count }}</p>
                 </div>
             </div>
         </div>
 
         <!-- Partially Received -->
-        <div class="col-md">
-            <div class="card shadow-sm border-warning">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <h6 class="text-muted">Partially Received</h6>
+        <div class="col">
+            <div class="card shadow-sm h-100 border-warning">
+                <div class="card-body p-2">
+                    <div class="d-flex justify-content-between align-items-start gap-1">
+                        <h6 class="small text-muted mb-1">Partially Received</h6>
                         <input type="checkbox"
-                               class="form-check-input status-filter"
+                               class="form-check-input flex-shrink-0 status-filter"
                                value="Yellow"
                                checked
                                title="Show Partially Received"
                                aria-label="Show Partially Received">
                     </div>
-                    <h3 class="text-warning">{{ yellow_count }}</h3>
+                    <p class="h5 mb-0 text-warning">{{ yellow_count }}</p>
                 </div>
             </div>
         </div>
 
         <!-- Nothing Received -->
-        <div class="col-md">
-            <div class="card shadow-sm border-danger">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <h6 class="text-muted">Nothing Received</h6>
+        <div class="col">
+            <div class="card shadow-sm h-100 border-danger">
+                <div class="card-body p-2">
+                    <div class="d-flex justify-content-between align-items-start gap-1">
+                        <h6 class="small text-muted mb-1">Nothing Received</h6>
                         <input type="checkbox"
-                               class="form-check-input status-filter"
+                               class="form-check-input flex-shrink-0 status-filter"
                                value="Red"
                                checked
                                title="Show Nothing Received"
                                aria-label="Show Nothing Received">
                     </div>
-                    <h3 class="text-danger">{{ red_count }}</h3>
+                    <p class="h5 mb-0 text-danger">{{ red_count }}</p>
                 </div>
             </div>
         </div>
 
         <!-- Booked -->
-        <div class="col-md">
-            <div class="card shadow-sm border-primary">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <h6 class="text-muted">Booked</h6>
+        <div class="col">
+            <div class="card shadow-sm h-100 border-primary">
+                <div class="card-body p-2">
+                    <div class="d-flex justify-content-between align-items-start gap-1">
+                        <h6 class="small text-muted mb-1">Booked</h6>
                         <input type="checkbox"
-                               class="form-check-input status-filter"
+                               class="form-check-input flex-shrink-0 status-filter"
                                value="Blue"
                                checked
                                title="Show Booked"
                                aria-label="Show Booked">
                     </div>
-                    <h3 class="text-primary">{{ booked_count }}</h3>
+                    <p class="h5 mb-0 text-primary">{{ booked_count }}</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card shadow-sm h-100">
+                <div class="card-body p-2 small">
+                    <div class="form-check mb-1">
+                        <input type="checkbox" class="form-check-input" id="unverifiedOnly">
+                        <label class="form-check-label" for="unverifiedOnly">
+                            <i class="bi bi-exclamation-triangle text-warning" aria-hidden="true"></i>
+                            Unverified Only
+                        </label>
+                    </div>
+                    <div class="form-check mb-0">
+                        <input type="checkbox" class="form-check-input" id="notesOnly">
+                        <label class="form-check-label" for="notesOnly">
+                            <i class="bi bi-book text-primary" aria-hidden="true"></i>
+                            Notes Only
+                        </label>
+                    </div>
                 </div>
             </div>
         </div>
 
     </div>
 
-    <!-- Work Item Filters -->
-    <div class="d-grid justify-content-end mb-3">
-
-        <div class="form-check">
-
-            <input type="checkbox"
-                class="form-check-input"
-                id="unverifiedOnly">
-
-            <label class="form-check-label"
-                for="unverifiedOnly">
-
-                <i class="bi bi-exclamation-triangle text-warning"></i>
-                Unverified Only
-
-            </label>
-
-        </div>
-
-        <div class="form-check">
-
-            <input type="checkbox"
-                class="form-check-input"
-                id="notesOnly">
-
-            <label class="form-check-label"
-                for="notesOnly">
-
-                <i class="bi bi-book text-primary"></i>
-                Notes Only
-
-            </label>
-
-        </div>
-
-    </div>
 
     <!-- Work Items Table -->
     <div class="card shadow-sm">
