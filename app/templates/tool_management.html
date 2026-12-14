@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% macro loan_time(timestamp) -%}
+    <time datetime="{{ timestamp.isoformat(timespec='seconds') }}Z">
+        {{ timestamp.strftime('%Y-%m-%d %H:%M:%S') }} UTC
+    </time>
+{%- endmacro %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <h2 class="mb-0">Tool Management</h2>
+    <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to Dashboard
+    </a>
+</div>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="alert alert-{{ category }}" role="alert">{{ message }}</div>
+{% endfor %}
+
+<section class="card shadow-sm mb-4" aria-labelledby="checkout-heading">
+    <div class="card-body">
+        <h3 id="checkout-heading" class="h5 mb-3">Book Out a Tool</h3>
+        <form method="post" action="{{ url_for('main.check_out_tool') }}"
+              class="row g-3 align-items-end">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="col-md-4">
+                <label for="technician_id" class="form-label">Technician</label>
+                <select id="technician_id" name="technician_id" class="form-select" required>
+                    <option value="" selected disabled>Select a technician</option>
+                    {% for technician in technicians %}
+                        <option value="{{ technician.id }}">{{ technician.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label for="tool_number" class="form-label">Tool Number</label>
+                <input type="text" id="tool_number" name="tool_number"
+                       class="form-control" maxlength="100" required>
+            </div>
+            <div class="col-md-auto">
+                <button type="submit" class="btn btn-primary" {% if not technicians %}disabled{% endif %}>
+                    Book Out Tool
+                </button>
+            </div>
+        </form>
+        {% if not technicians %}
+            <p class="mb-0 mt-3">
+                <a href="{{ url_for('main.app_settings') }}">Add a technician in Settings</a> to book out a tool.
+            </p>
+        {% endif %}
+    </div>
+</section>
+
+<section class="card shadow-sm mb-4" aria-labelledby="checked-out-heading">
+    <h3 id="checked-out-heading" class="card-header h5">Currently Booked Out</h3>
+    {% if checked_out %}
+        <div class="table-responsive">
+            <table class="table align-middle mb-0" aria-labelledby="checked-out-heading">
+                <thead>
+                    <tr>
+                        <th scope="col">Tool Number</th>
+                        <th scope="col">Technician</th>
+                        <th scope="col">Booked Out At</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for loan in checked_out %}
+                        <tr>
+                            <td>{{ loan.tool_number }}</td>
+                            <td>{{ loan.technician_name }}</td>
+                            <td>{{ loan_time(loan.checked_out_at) }}</td>
+                            <td>
+                                <form method="post" action="{{ url_for('main.return_tool', loan_id=loan.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-success"
+                                            aria-label="Mark tool {{ loan.tool_number }} returned">
+                                        Mark Returned
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="card-body mb-0 text-muted">No tools are currently booked out.</p>
+    {% endif %}
+</section>
+
+<section class="card shadow-sm" aria-labelledby="return-history-heading">
+    <h3 id="return-history-heading" class="card-header h5">Return History</h3>
+    {% if returned.items %}
+        <div class="table-responsive">
+            <table class="table align-middle mb-0" aria-labelledby="return-history-heading">
+                <thead>
+                    <tr>
+                        <th scope="col">Tool Number</th>
+                        <th scope="col">Technician</th>
+                        <th scope="col">Booked Out At</th>
+                        <th scope="col">Returned At</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for loan in returned.items %}
+                        <tr>
+                            <td>{{ loan.tool_number }}</td>
+                            <td>{{ loan.technician_name }}</td>
+                            <td>{{ loan_time(loan.checked_out_at) }}</td>
+                            <td>{{ loan_time(loan.returned_at) }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="card-body mb-0 text-muted">No tool returns on this page.</p>
+    {% endif %}
+    {% if returned.pages > 1 or returned.page > 1 %}
+        <nav class="card-footer d-flex align-items-center gap-2" aria-label="Return history pages">
+            {% if returned.has_prev %}
+                <a href="{{ url_for('main.tool_management', page=[returned.prev_num, returned.pages or 1]|min) }}"
+                   class="btn btn-sm btn-outline-secondary">Previous</a>
+            {% endif %}
+            <span>Page {{ returned.page }}</span>
+            {% if returned.has_next %}
+                <a href="{{ url_for('main.tool_management', page=returned.next_num) }}"
+                   class="btn btn-sm btn-outline-secondary">Next</a>
+            {% endif %}
+        </nav>
+    {% endif %}
+</section>
+
+<script>
+    const toolTimeFormat = new Intl.DateTimeFormat(undefined, {
+        year: "numeric", month: "short", day: "numeric",
+        hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short"
+    });
+
+    document.querySelectorAll("time[datetime]").forEach(time => {
+        time.textContent = toolTimeFormat.format(new Date(time.dateTime));
+    });
+</script>
+{% endblock %}

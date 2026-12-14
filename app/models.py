@@ -245,6 +245,27 @@ class Notification(db.Model):
     def __repr__(self):
         return f"<Notification {self.id}>"
 
+class ToolLoan(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    tool_number = db.Column(db.String(100), nullable=False)
+    technician_name = db.Column(db.String(100), nullable=False)
+    checked_out_at = db.Column(
+        db.DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False
+    )
+    returned_at = db.Column(db.DateTime, nullable=True)
+
+    __table_args__ = (
+        db.Index(
+            "uq_tool_loan_open_tool_number",
+            db.func.lower(tool_number),
+            unique=True,
+            sqlite_where=returned_at.is_(None)
+        ),
+    )
+
+
 class ReceiptImport(db.Model):
     __tablename__ = "receipt_import"
 
