@@ -3,10 +3,38 @@
 
 {% block content %}
 
-<div class="container-fluid mt-4">
+<div class="container-fluid mt-4 dashboard-layout">
 
+    <nav class="list-group align-self-start shadow-sm" aria-label="Dashboard menu">
+        <a href="{{ url_for('main.app_settings') }}" class="list-group-item list-group-item-action">
+            <i class="bi bi-gear me-2" aria-hidden="true"></i>Settings
+        </a>
+        <a href="{{ url_for('main.archived_work_items') }}" class="list-group-item list-group-item-action">
+            <i class="bi bi-archive me-2" aria-hidden="true"></i>Archive
+        </a>
+        <button type="button"
+                class="list-group-item list-group-item-action"
+                data-bs-toggle="modal"
+                data-bs-target="#importPBSOrderModal">
+            <i class="bi bi-upload me-2" aria-hidden="true"></i>Import PBS Order
+        </button>
+        <button type="button"
+                class="list-group-item list-group-item-action"
+                data-bs-toggle="modal"
+                data-bs-target="#importPBSReceiptModal">
+            <i class="bi bi-box-arrow-in-down me-2" aria-hidden="true"></i>Import PBS Receipt
+        </button>
+        <a href="{{ url_for('main.receipt_import_history') }}" class="list-group-item list-group-item-action">
+            <i class="bi bi-clock-history me-2" aria-hidden="true"></i>Receipt Import History
+        </a>
+        <a href="{{ url_for('main.tool_management') }}" class="list-group-item list-group-item-action">
+            <i class="bi bi-tools me-2" aria-hidden="true"></i>Tool Management
+        </a>
+    </nav>
+
+    <div>
     <!-- Page Header -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <div>
             <h2>PartsTrack Dashboard</h2>
             <p class="text-muted mb-0">
@@ -14,45 +42,7 @@
             </p>
         </div>
 
-        <div class="d-flex gap-2">
-
-            <a href="{{ url_for('main.app_settings') }}"
-               class="btn btn-outline-secondary">
-                <i class="bi bi-gear"></i>
-                Settings
-            </a>
-
-            <a href="{{ url_for('main.archived_work_items') }}"
-               class="btn btn-outline-secondary">
-                <i class="bi bi-archive"></i>
-                Archive
-            </a>
-
-            <button
-                type="button"
-                class="btn btn-outline-primary"
-                data-bs-toggle="modal"
-                data-bs-target="#importPBSOrderModal"
-            >
-                <i class="bi bi-upload"></i> Import PBS Order
-            </button>
-
-            <button
-                type="button"
-                class="btn btn-outline-success"
-                data-bs-toggle="modal"
-                data-bs-target="#importPBSReceiptModal"
-            >
-                <i class="bi bi-box-arrow-in-down"></i>
-                Import PBS Receipt
-            </button>
-            
-            <a href="{{ url_for('main.receipt_import_history') }}"
-            class="btn btn-outline-secondary">
-                <i class="bi bi-clock-history"></i>
-                Receipt Import History
-            </a>            
-
+        <div>
             <button type="button"
                     class="btn btn-primary"
                     data-bs-toggle="modal"
@@ -521,6 +511,7 @@
         </div>
     </div>
 
+    </div>
 </div>
 
 

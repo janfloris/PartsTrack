@@ -5,11 +5,12 @@ import re
 
 from collections import defaultdict
 from decimal import Decimal, InvalidOperation
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from functools import wraps
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 from zipfile import BadZipFile
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from app import db
 from flask import (
@@ -37,7 +38,8 @@ from app.models import (
     Supplier,
     User,
     Notification,
-    ReceiptImport
+    ReceiptImport,
+    ToolLoan
 )
 
 main = Blueprint("main", __name__)
@@ -172,6 +174,70 @@ def dashboard():
         search_query=search_query,
         technicians=technicians
     )
+
+
+@main.get("/tools")
+def tool_management():
+    technicians = Technician.query.order_by(Technician.name.asc()).all()
+    checked_out = ToolLoan.query.filter(ToolLoan.returned_at.is_(None)).order_by(
+        ToolLoan.checked_out_at.desc(), ToolLoan.id.desc()
+    ).all()
+    returned = ToolLoan.query.filter(ToolLoan.returned_at.is_not(None)).order_by(
+        ToolLoan.returned_at.desc(), ToolLoan.id.desc()
+    ).paginate(per_page=25, error_out=False)
+
+    return render_template(
+        "tool_management.html",
+        technicians=technicians,
+        checked_out=checked_out,
+        returned=returned
+    )
+
+
+@main.post("/tools/checkout")
+def check_out_tool():
+    technician_id = request.form.get("technician_id", default=0, type=int)
+    technician = None
+    if 0 < technician_id < 2**63:
+        technician = db.session.get(Technician, technician_id)
+    tool_number = request.form.get("tool_number", "").strip()
+
+    if technician is None or not tool_number or len(tool_number) > 100:
+        flash("Select a technician and enter a tool number of up to 100 characters.", "warning")
+        return redirect(url_for("main.tool_management"))
+
+    checkout = sqlite_insert(ToolLoan.__table__).values(
+        tool_number=tool_number, technician_name=technician.name
+    ).on_conflict_do_nothing(
+        index_elements=[db.func.lower(ToolLoan.tool_number)],
+        index_where=ToolLoan.returned_at.is_(None)
+    )
+    added = db.session.execute(checkout).rowcount
+    db.session.commit()
+
+    if added:
+        flash(f"Tool {tool_number} booked out.", "success")
+    else:
+        flash(f"Tool {tool_number} is already booked out.", "warning")
+
+    return redirect(url_for("main.tool_management"))
+
+
+@main.post("/tools/<int:loan_id>/return")
+def return_tool(loan_id):
+    loan = db.get_or_404(ToolLoan, loan_id)
+    updated = ToolLoan.query.filter(
+        ToolLoan.id == loan_id,
+        ToolLoan.returned_at.is_(None)
+    ).update({ToolLoan.returned_at: datetime.now(timezone.utc)})
+    db.session.commit()
+
+    if updated:
+        flash(f"Tool {loan.tool_number} marked as returned.", "success")
+    else:
+        flash(f"Tool {loan.tool_number} was already returned.", "warning")
+
+    return redirect(url_for("main.tool_management"))
 
 
 @main.route("/work-item/<int:item_id>")

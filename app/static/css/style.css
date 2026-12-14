@@ -3,6 +3,18 @@ body {
     font-family: Arial, sans-serif;
 }
 
+.dashboard-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+}
+
+@media (min-width: 992px) {
+    .dashboard-layout {
+        grid-template-columns: max-content minmax(0, 1fr);
+    }
+}
+
 .dashboard-card {
     border: none;
     border-radius: 8px;
