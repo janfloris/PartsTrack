@@ -82,3 +82,29 @@ body {
     overflow-wrap: break-word;
     color: #555;
 }
+
+
+/* PartsTrack brand assets */
+.partstrack-navbar-logo {
+    display: block;
+    width: 190px;
+    max-width: 42vw;
+    height: 42px;
+    object-fit: contain;
+    object-position: left center;
+}
+
+.partstrack-login-logo {
+    display: block;
+    width: 100%;
+    max-width: 300px;
+    height: auto;
+    margin: 0 auto;
+}
+
+@media (max-width: 575.98px) {
+    .partstrack-navbar-logo {
+        width: 155px;
+        height: 36px;
+    }
+}
