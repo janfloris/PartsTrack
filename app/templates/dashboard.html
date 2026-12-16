@@ -3,6 +3,16 @@
 
 {% block content %}
 
+{% macro sort_header(label, key) %}
+<th scope="col"{% if key == 'created' %} aria-sort="descending"{% endif %}>
+    <button type="button" data-work-sort="{{ key }}"
+            class="btn btn-link p-0 text-reset fw-bold text-decoration-none text-nowrap">
+        {{ label }}
+        <i aria-hidden="true" class="bi bi-{{ 'arrow-down' if key == 'created' else 'arrow-down-up' }}"></i>
+    </button>
+</th>
+{% endmacro %}
+
 <div class="container-fluid mt-4 dashboard-layout">
 
     <nav class="list-group align-self-start shadow-sm" aria-label="Dashboard menu">
@@ -260,14 +270,14 @@
 
                     <thead class="table-light">
                         <tr>
-                            <th>Work Item #</th>
-                            <th>Created</th>
-                            <th>Type</th>
-                            <th>Customer</th>
+                            {{ sort_header("Work Item #", "number") }}
+                            {{ sort_header("Type", "type") }}
+                            {{ sort_header("Created", "created") }}
+                            {{ sort_header("Customer", "customer") }}
                             <th>Technician</th>
                             <th>Notes</th>
-                            <th>Appointment Date</th>
-                            <th>Receiving Status</th>
+                            {{ sort_header("Appointment Date", "appointment") }}
+                            {{ sort_header("Receiving Status", "status") }}
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -293,13 +303,13 @@
                                 </strong>
                             </td>
 
-                            <!-- Created Date -->
-                            <td>
-                                {{ item.created_at.strftime("%Y-%m-%d") }}
-                            </td>
-
                             <!-- Type -->
                             <td>{{ item.type }}</td>
+
+                            <!-- Created Date -->
+                            <td data-created="{{ item.created_at.isoformat() }}">
+                                {{ item.created_at.strftime("%Y-%m-%d") }}
+                            </td>
 
                             <!-- Customer -->
                             <td>{{ item.customer }}</td>
@@ -1139,6 +1149,49 @@
     const VERIFICATION_STORAGE_KEY = "partstrack_unverified_only";
     const NOTES_STORAGE_KEY = "partstrack_notes_only";
     const workItemRows = document.querySelectorAll(".work-item-row");
+
+    const sortButtons = document.querySelectorAll("[data-work-sort]");
+    const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+    function sortWorkItems(button, descending) {
+        const key = button.dataset.workSort;
+        const column = button.closest("th").cellIndex;
+        const rows = Array.from(workItemRows, row => {
+            const cell = row.cells[column];
+            let value = cell.textContent.trim();
+            if (key === "appointment") value = cell.querySelector("input").value;
+            if (key === "created") value = cell.dataset.created;
+            if (key === "status") value = cell.querySelector(".badge").textContent.trim();
+            return { row, value };
+        });
+
+        rows.sort((a, b) => {
+            // Keep blank appointments last in either direction.
+            if (!a.value || !b.value) return Number(!a.value) - Number(!b.value);
+            return collator.compare(a.value, b.value) * (descending ? -1 : 1);
+        });
+        for (const { row } of rows) row.parentNode.appendChild(row);
+
+        sortButtons.forEach(other => {
+            other.closest("th").removeAttribute("aria-sort");
+            other.querySelector("i").className = "bi bi-arrow-down-up";
+        });
+        button.closest("th").setAttribute("aria-sort", descending ? "descending" : "ascending");
+        button.querySelector("i").className = descending ? "bi bi-arrow-down" : "bi bi-arrow-up";
+    }
+
+    // Retain the chosen order through automatic dashboard refreshes.
+    const sortKey = "partstrack_dashboard_sort";
+    sortButtons.forEach(button => {
+        const key = button.dataset.workSort;
+        const saved = sessionStorage.getItem(sortKey);
+        if (saved === key || saved === "-" + key) sortWorkItems(button, saved === "-" + key);
+        button.addEventListener("click", () => {
+            const descending = button.closest("th").getAttribute("aria-sort") === "ascending";
+            sortWorkItems(button, descending);
+            sessionStorage.setItem(sortKey, (descending ? "-" : "") + key);
+        });
+    });
 
     // Browser storage key
     const STATUS_STORAGE_KEY = "partstrack_status_filters";
