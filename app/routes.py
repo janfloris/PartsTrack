@@ -981,6 +981,10 @@ def update_received(part_id):
 @main.route("/part/<int:part_id>/edit", methods=["GET", "POST"])
 def edit_part(part_id):
     part = db.get_or_404(PartLine, part_id)
+    work_item_url = url_for(
+        "main.work_item_details",
+        item_id=part.parts_order.work_item_id
+    )
 
     if request.method == "POST":
         part_number = request.form.get("part_number", "").strip()
@@ -996,21 +1000,22 @@ def edit_part(part_id):
             )
         except ValueError:
             flash("Quantities must be whole numbers.", "danger")
-            return redirect(
-                url_for("main.edit_part", part_id=part.id)
-            )
+            return redirect(work_item_url)
 
         if not part_number or not description:
             flash("Part Number and Description are required.", "danger")
+            return redirect(work_item_url)
 
         elif quantity_ordered <= 0:
             flash("Quantity Ordered must be greater than zero.", "danger")
+            return redirect(work_item_url)
 
         elif quantity_received < 0 or quantity_received > quantity_ordered:
             flash(
                 "Quantity Received must be between zero and Quantity Ordered.",
                 "danger"
             )
+            return redirect(work_item_url)
 
         else:
             part.part_number = part_number
@@ -1023,12 +1028,7 @@ def edit_part(part_id):
 
             flash("Part updated successfully!", "success")
 
-            return redirect(
-                url_for(
-                    "main.work_item_details",
-                    item_id=part.parts_order.work_item_id
-                )
-            )
+            return redirect(work_item_url)
 
     return render_template("edit_part.html", part=part)
 

@@ -106,6 +106,60 @@ def test_add_multiple_parts_rejects_invalid_row_atomically(
     assert order.parts == []
 
 
+def test_edit_part_from_work_item_modal_flow(
+    app,
+    authenticated_client
+):
+    work_item = make_work_item()
+    order = make_order(work_item, "ORDER-1")
+    part = make_part(order, "PART-1")
+    db.session.commit()
+
+    details_response = authenticated_client.get(
+        f"/work-item/{work_item.id}"
+    )
+
+    assert details_response.status_code == 200
+    assert b'id="editPartModal"' in details_response.data
+    assert (
+        f'data-edit-url="/part/{part.id}/edit"'.encode()
+        in details_response.data
+    )
+
+    response = authenticated_client.post(
+        f"/part/{part.id}/edit",
+        data={
+            "part_number": "PART-1-UPDATED",
+            "description": "Updated description",
+            "quantity_ordered": "6",
+            "quantity_received": "2",
+            "notes": "Updated note"
+        }
+    )
+
+    assert response.status_code == 302
+    assert response.location.endswith(f"/work-item/{work_item.id}")
+    assert part.part_number == "PART-1-UPDATED"
+    assert part.quantity_ordered == 6
+    assert part.quantity_received == 2
+
+    invalid_response = authenticated_client.post(
+        f"/part/{part.id}/edit",
+        data={
+            "part_number": "PART-1-UPDATED",
+            "description": "Updated description",
+            "quantity_ordered": "2",
+            "quantity_received": "3",
+            "notes": "Updated note"
+        }
+    )
+
+    assert invalid_response.status_code == 302
+    assert invalid_response.location.endswith(f"/work-item/{work_item.id}")
+    assert part.quantity_ordered == 6
+    assert part.quantity_received == 2
+
+
 def test_blank_supplier_order_number_allowed(app):
     work_item = make_work_item()
     order = make_order(work_item, "")
