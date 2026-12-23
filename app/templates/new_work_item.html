@@ -265,27 +265,17 @@
 <!-- Part Template -->
 <template id="partTemplate">
 
-    <div class="card bg-light mb-3 part-card">
+    <div class="card bg-light mb-2 part-card">
 
-        <div class="card-body">
+        <div class="card-body p-2">
 
-            <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="row g-2 align-items-end">
 
-                <strong class="part-title">
+                <strong class="part-title visually-hidden">
                     Part
                 </strong>
 
-                <button type="button"
-                        class="btn btn-sm btn-outline-danger remove-part-button">
-                    <i class="bi bi-trash"></i>
-                    Remove Part
-                </button>
-
-            </div>
-
-            <div class="row">
-
-                <div class="col-md-3 mb-3">
+                <div class="col-xl-2">
 
                     <label class="form-label">
                         Part Number *
@@ -298,7 +288,7 @@
 
                 </div>
 
-                <div class="col-md-4 mb-3">
+                <div class="col-xl-3">
 
                     <label class="form-label">
                         Part Description *
@@ -311,7 +301,7 @@
 
                 </div>
 
-                <div class="col-md-2 mb-3">
+                <div class="col-xl-1">
 
                     <label class="form-label">
                         Qty Ordered *
@@ -326,7 +316,7 @@
 
                 </div>
 
-                <div class="col-md-2 mb-3">
+                <div class="col-xl-1">
 
                     <label class="form-label">
                         Qty Received
@@ -341,18 +331,29 @@
 
                 </div>
 
-            </div>
+                <div class="col-xl-4">
 
-            <div class="mb-3">
+                    <label class="form-label">
+                        Part Notes
+                    </label>
 
-                <label class="form-label">
-                    Part Notes
-                </label>
+                    <input type="text"
+                           class="form-control"
+                           data-field="notes"
+                           placeholder="Optional notes">
 
-                <input type="text"
-                       class="form-control"
-                       data-field="notes"
-                       placeholder="Optional notes">
+                </div>
+
+                <div class="col-xl-1">
+
+                    <button type="button"
+                            class="btn btn-sm btn-outline-danger remove-part-button"
+                            aria-label="Remove part"
+                            title="Remove part">
+                        <i class="bi bi-trash" aria-hidden="true"></i>
+                    </button>
+
+                </div>
 
             </div>
 

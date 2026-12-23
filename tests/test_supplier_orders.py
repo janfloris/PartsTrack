@@ -48,6 +48,64 @@ def make_part(order, part_number, ordered=5, received=0):
     return part
 
 
+def test_add_multiple_parts_to_supplier_order(
+    app,
+    authenticated_client
+):
+    work_item = make_work_item()
+    order = make_order(work_item, "ORDER-1")
+    db.session.commit()
+
+    details_response = authenticated_client.get(
+        f"/work-item/{work_item.id}"
+    )
+
+    assert details_response.status_code == 200
+    assert b"Parts to Add" in details_response.data
+    assert b"Remove part" in details_response.data
+
+    response = authenticated_client.post(
+        f"/parts-order/{order.id}/add-part",
+        data={
+            "part_number": ["PART-1", "PART-2"],
+            "description": ["First part", "Second part"],
+            "quantity_ordered": ["5", "3"],
+            "quantity_received": ["0", "1"],
+            "notes": ["", "Second note"]
+        }
+    )
+
+    assert response.status_code == 302
+    assert [(part.part_number, part.quantity_ordered, part.quantity_received)
+            for part in order.parts] == [
+                ("PART-1", 5, 0),
+                ("PART-2", 3, 1)
+            ]
+
+
+def test_add_multiple_parts_rejects_invalid_row_atomically(
+    app,
+    authenticated_client
+):
+    work_item = make_work_item()
+    order = make_order(work_item, "ORDER-1")
+    db.session.commit()
+
+    response = authenticated_client.post(
+        f"/parts-order/{order.id}/add-part",
+        data={
+            "part_number": ["PART-1", "PART-2"],
+            "description": ["First part", "Second part"],
+            "quantity_ordered": ["5", "3"],
+            "quantity_received": ["0", "4"],
+            "notes": ["", ""]
+        }
+    )
+
+    assert response.status_code == 302
+    assert order.parts == []
+
+
 def test_blank_supplier_order_number_allowed(app):
     work_item = make_work_item()
     order = make_order(work_item, "")
