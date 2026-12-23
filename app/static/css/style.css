@@ -1,6 +1,14 @@
+html {
+    font-size: 90%;
+}
+
 body {
     background-color: #f4f6f9;
     font-family: Arial, sans-serif;
+}
+
+.app-dialog-message {
+    white-space: pre-line;
 }
 
 .dashboard-layout {

@@ -22,7 +22,8 @@
         <h5 class="mb-0">Your Notifications</h5>
         {% if notifications %}
             <form method="POST" action="{{ url_for('main.clear_notifications') }}"
-                  onsubmit="return confirm('Permanently clear all your notifications?');">
+                  data-confirm="Permanently clear all your notifications?"
+                  data-confirm-variant="danger">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn btn-outline-light btn-sm">
                     Clear All

@@ -65,7 +65,8 @@
 
             <form method="POST"
                   action="{{ url_for('main.verify_work_item', item_id=work_item.id) }}"
-                  onsubmit="return confirm('Have you checked all Supplier Orders, Parts and Ordered Quantities? This will mark the entire Work Item as verified.');">
+                  data-confirm="Have you checked all Supplier Orders, Parts and Ordered Quantities? This will mark the entire Work Item as verified."
+                  data-confirm-variant="success">
 
                 <input type="hidden"
                        name="csrf_token"
@@ -318,7 +319,8 @@
                 <form method="POST"
                     action="{{ url_for('main.delete_parts_order', order_id=order.id) }}"
                     class="d-inline"
-                    onsubmit="return confirm('Are you sure you want to permanently delete this Supplier Order and ALL of its associated parts? This action cannot be undone.');">
+                    data-confirm="Are you sure you want to permanently delete this Supplier Order and ALL of its associated parts? This action cannot be undone."
+                    data-confirm-variant="danger">
 
                     <input type="hidden"
                         name="csrf_token"
@@ -348,70 +350,91 @@
 
                 <form method="POST"
                     action="{{ url_for('main.add_part', order_id=order.id) }}"
-                    class="mb-4">
+                    class="mb-4 add-part-form">
 
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-                    <div class="row align-items-end">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
 
-                        <div class="col-md-3 mb-3">
-                            <label class="form-label">Part Number *</label>
+                        <h6 class="mb-0">Parts to Add</h6>
 
-                            <input type="text"
-                                name="part_number"
-                                class="form-control"
-                                required>
-                        </div>
-
-                        <div class="col-md-4 mb-3">
-                            <label class="form-label">Part Description *</label>
-
-                            <input type="text"
-                                name="description"
-                                class="form-control"
-                                required>
-                        </div>
-
-                        <div class="col-md-2 mb-3">
-                            <label class="form-label">Qty Ordered *</label>
-
-                            <input type="number"
-                                name="quantity_ordered"
-                                class="form-control"
-                                min="1"
-                                value="1"
-                                required>
-                        </div>
-
-                        <div class="col-md-2 mb-3">
-                            <label class="form-label">Qty Received</label>
-
-                            <input type="number"
-                                name="quantity_received"
-                                class="form-control"
-                                min="0"
-                                value="0"
-                                required>
-                        </div>
-
-                        <div class="col-md-1 mb-3">
-                            <button type="submit"
-                                    class="btn btn-primary"
-                                    title="Add Part">
-                                <i class="bi bi-plus-lg"></i>
-                            </button>
-                        </div>
+                        <button type="button"
+                                class="btn btn-outline-primary btn-sm add-part-button">
+                            <i class="bi bi-plus-lg"></i>
+                            Add Part
+                        </button>
 
                     </div>
 
-                    <div class="mb-3">
-                        <label class="form-label">Part Notes</label>
+                    <div class="part-rows"></div>
 
-                        <input type="text"
-                            name="notes"
-                            class="form-control"
-                            placeholder="Optional notes">
-                    </div>
+                    <template class="part-row-template">
+                        <div class="card bg-light mb-2 part-entry-row">
+                            <div class="card-body p-2">
+                                <div class="row g-2 align-items-end">
+
+                                    <div class="col-xl-2">
+                                        <label class="form-label">Part Number *</label>
+                                        <input type="text"
+                                               name="part_number"
+                                               class="form-control"
+                                               required>
+                                    </div>
+
+                                    <div class="col-xl-3">
+                                        <label class="form-label">Part Description *</label>
+                                        <input type="text"
+                                               name="description"
+                                               class="form-control"
+                                               required>
+                                    </div>
+
+                                    <div class="col-xl-1">
+                                        <label class="form-label">Qty Ordered *</label>
+                                        <input type="number"
+                                               name="quantity_ordered"
+                                               class="form-control"
+                                               min="1"
+                                               value="1"
+                                               required>
+                                    </div>
+
+                                    <div class="col-xl-1">
+                                        <label class="form-label">Qty Received</label>
+                                        <input type="number"
+                                               name="quantity_received"
+                                               class="form-control"
+                                               min="0"
+                                               value="0"
+                                               required>
+                                    </div>
+
+                                    <div class="col-xl-4">
+                                        <label class="form-label">Part Notes</label>
+                                        <input type="text"
+                                               name="notes"
+                                               class="form-control"
+                                               placeholder="Optional notes">
+                                    </div>
+
+                                    <div class="col-xl-1">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-danger remove-part-button"
+                                                aria-label="Remove part"
+                                                title="Remove part">
+                                            <i class="bi bi-trash" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-save"></i>
+                        Save Parts
+                    </button>
 
                 </form>
 
@@ -488,16 +511,26 @@
                                 <td>{{ part.notes or "-" }}</td>
 
                                 <td>
-                                    <a href="{{ url_for('main.edit_part', part_id=part.id) }}"
-                                    class="btn btn-sm btn-outline-primary"
-                                    title="Edit Part">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary"
+                                            title="Edit Part"
+                                            aria-label="Edit part {{ part.part_number }}"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#editPartModal"
+                                            data-edit-url="{{ url_for('main.edit_part', part_id=part.id) }}"
+                                            data-part-number="{{ part.part_number }}"
+                                            data-description="{{ part.description or '' }}"
+                                            data-quantity-ordered="{{ part.quantity_ordered }}"
+                                            data-quantity-received="{{ part.quantity_received }}"
+                                            data-notes="{{ part.notes or '' }}">
                                         <i class="bi bi-pencil"></i>
-                                    </a>
+                                    </button>
 
                                     <form method="POST"
                                         action="{{ url_for('main.delete_part', part_id=part.id) }}"
                                         class="d-inline"
-                                        onsubmit="return confirm('Are you sure you want to permanently delete part {{ part.part_number }}?');">
+                                        data-confirm="Are you sure you want to permanently delete part {{ part.part_number }}?"
+                                        data-confirm-variant="danger">
 
                                         <!-- CSRF Protection -->
                                         <input type="hidden"
@@ -552,6 +585,108 @@
 
 </div>
 
+<div class="modal fade"
+     id="editPartModal"
+     tabindex="-1"
+     aria-labelledby="editPartModalLabel"
+     aria-hidden="true">
+
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+
+        <div class="modal-content">
+
+            <form method="POST" id="editPartForm">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editPartModalLabel">Edit Part</h5>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="Close">
+                    </button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label for="editPartNumber" class="form-label">
+                                Part Number *
+                            </label>
+                            <input type="text"
+                                   class="form-control"
+                                   id="editPartNumber"
+                                   name="part_number"
+                                   required>
+                        </div>
+
+                        <div class="col-md-8 mb-3">
+                            <label for="editPartDescription" class="form-label">
+                                Part Description *
+                            </label>
+                            <input type="text"
+                                   class="form-control"
+                                   id="editPartDescription"
+                                   name="description"
+                                   required>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label for="editPartQuantityOrdered" class="form-label">
+                                Quantity Ordered *
+                            </label>
+                            <input type="number"
+                                   class="form-control"
+                                   id="editPartQuantityOrdered"
+                                   name="quantity_ordered"
+                                   min="1"
+                                   required>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label for="editPartQuantityReceived" class="form-label">
+                                Quantity Received *
+                            </label>
+                            <input type="number"
+                                   class="form-control"
+                                   id="editPartQuantityReceived"
+                                   name="quantity_received"
+                                   min="0"
+                                   required>
+                        </div>
+
+                        <div class="col-12">
+                            <label for="editPartNotes" class="form-label">
+                                Part Notes
+                            </label>
+                            <textarea class="form-control"
+                                      id="editPartNotes"
+                                      name="notes"
+                                      rows="3"></textarea>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-save"></i>
+                        Save Changes
+                    </button>
+                </div>
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
 
 <!-- Edit Work Item Modal -->
 <div class="modal fade"
@@ -680,5 +815,55 @@
     </div>
 
 </div>
+
+<script>
+    document.querySelectorAll(".add-part-form").forEach(form => {
+        const rowsContainer = form.querySelector(".part-rows");
+        const rowTemplate = form.querySelector(".part-row-template");
+
+        function addPartRow() {
+            rowsContainer.appendChild(rowTemplate.content.cloneNode(true));
+        }
+
+        form.querySelector(".add-part-button")
+            .addEventListener("click", addPartRow);
+
+        rowsContainer.addEventListener("click", event => {
+            const removeButton = event.target.closest(".remove-part-button");
+
+            if (removeButton) {
+                removeButton.closest(".part-entry-row").remove();
+            }
+        });
+
+        addPartRow();
+    });
+
+    const editPartModal = document.getElementById("editPartModal");
+    const editPartForm = document.getElementById("editPartForm");
+    const quantityOrderedInput =
+        document.getElementById("editPartQuantityOrdered");
+    const quantityReceivedInput =
+        document.getElementById("editPartQuantityReceived");
+
+    editPartModal.addEventListener("show.bs.modal", event => {
+        const partButton = event.relatedTarget;
+
+        editPartForm.action = partButton.dataset.editUrl;
+        document.getElementById("editPartNumber").value =
+            partButton.dataset.partNumber;
+        document.getElementById("editPartDescription").value =
+            partButton.dataset.description;
+        quantityOrderedInput.value = partButton.dataset.quantityOrdered;
+        quantityReceivedInput.value = partButton.dataset.quantityReceived;
+        quantityReceivedInput.max = partButton.dataset.quantityOrdered;
+        document.getElementById("editPartNotes").value =
+            partButton.dataset.notes;
+    });
+
+    quantityOrderedInput.addEventListener("input", () => {
+        quantityReceivedInput.max = quantityOrderedInput.value;
+    });
+</script>
 
 {% endblock %}

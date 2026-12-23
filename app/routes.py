@@ -860,52 +860,68 @@ def delete_old_archived_items():
 def add_part(order_id):
     parts_order = db.get_or_404(PartsOrder, order_id)
 
-    part_number = request.form.get("part_number", "").strip()
-    description = request.form.get("description", "").strip()
-    notes = request.form.get("notes", "").strip()
-
-    try:
-        quantity_ordered = int(
-            request.form.get("quantity_ordered", "1")
+    fields = {
+        name: request.form.getlist(name)
+        for name in (
+            "part_number",
+            "description",
+            "quantity_ordered",
+            "quantity_received",
+            "notes"
         )
-        quantity_received = int(
-            request.form.get("quantity_received", "0")
-        )
-    except ValueError:
-        flash("Quantities must be whole numbers.", "danger")
-        return redirect(
-            url_for(
-                "main.work_item_details",
-                item_id=parts_order.work_item_id
-            )
-        )
+    }
+    part_count = len(fields["part_number"])
 
-    if not part_number or not description:
-        flash("Part Number and Description are required.", "danger")
-
-    elif quantity_ordered <= 0:
-        flash("Quantity Ordered must be greater than zero.", "danger")
-
-    elif quantity_received < 0 or quantity_received > quantity_ordered:
-        flash(
-            "Quantity Received must be between zero and Quantity Ordered.",
-            "danger"
-        )
-
+    if not part_count:
+        flash("Add at least one part before saving.", "danger")
+    elif any(len(values) != part_count for values in fields.values()):
+        flash("Please submit complete part details.", "danger")
     else:
-        part = PartLine(
-            parts_order_id=parts_order.id,
-            part_number=part_number,
-            description=description,
-            quantity_ordered=quantity_ordered,
-            quantity_received=quantity_received,
-            notes=notes
-        )
+        new_parts = []
 
-        db.session.add(part)
-        db.session.commit()
+        for index in range(part_count):
+            part_number = fields["part_number"][index].strip()
+            description = fields["description"][index].strip()
+            notes = fields["notes"][index].strip()
 
-        flash("Part added successfully!", "success")
+            try:
+                quantity_ordered = int(fields["quantity_ordered"][index])
+                quantity_received = int(fields["quantity_received"][index])
+            except ValueError:
+                flash("Quantities must be whole numbers.", "danger")
+                break
+
+            if not part_number or not description:
+                flash("Part Number and Description are required.", "danger")
+                break
+
+            if quantity_ordered <= 0:
+                flash("Quantity Ordered must be greater than zero.", "danger")
+                break
+
+            if quantity_received < 0 or quantity_received > quantity_ordered:
+                flash(
+                    "Quantity Received must be between zero and Quantity Ordered.",
+                    "danger"
+                )
+                break
+
+            new_parts.append(PartLine(
+                parts_order_id=parts_order.id,
+                part_number=part_number,
+                description=description,
+                quantity_ordered=quantity_ordered,
+                quantity_received=quantity_received,
+                notes=notes
+            ))
+        else:
+            db.session.add_all(new_parts)
+            db.session.commit()
+
+            if part_count == 1:
+                flash("Part added successfully!", "success")
+            else:
+                flash(f"{part_count} parts added successfully!", "success")
 
     return redirect(
         url_for(
@@ -965,6 +981,10 @@ def update_received(part_id):
 @main.route("/part/<int:part_id>/edit", methods=["GET", "POST"])
 def edit_part(part_id):
     part = db.get_or_404(PartLine, part_id)
+    work_item_url = url_for(
+        "main.work_item_details",
+        item_id=part.parts_order.work_item_id
+    )
 
     if request.method == "POST":
         part_number = request.form.get("part_number", "").strip()
@@ -980,21 +1000,22 @@ def edit_part(part_id):
             )
         except ValueError:
             flash("Quantities must be whole numbers.", "danger")
-            return redirect(
-                url_for("main.edit_part", part_id=part.id)
-            )
+            return redirect(work_item_url)
 
         if not part_number or not description:
             flash("Part Number and Description are required.", "danger")
+            return redirect(work_item_url)
 
         elif quantity_ordered <= 0:
             flash("Quantity Ordered must be greater than zero.", "danger")
+            return redirect(work_item_url)
 
         elif quantity_received < 0 or quantity_received > quantity_ordered:
             flash(
                 "Quantity Received must be between zero and Quantity Ordered.",
                 "danger"
             )
+            return redirect(work_item_url)
 
         else:
             part.part_number = part_number
@@ -1007,12 +1028,7 @@ def edit_part(part_id):
 
             flash("Part updated successfully!", "success")
 
-            return redirect(
-                url_for(
-                    "main.work_item_details",
-                    item_id=part.parts_order.work_item_id
-                )
-            )
+            return redirect(work_item_url)
 
     return render_template("edit_part.html", part=part)
 

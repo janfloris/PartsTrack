@@ -403,10 +403,9 @@
                                     <form id="{{ form_id }}"
                                         method="POST"
                                         action="{{ url_for('main.update_work_item_dashboard', item_id=item.id) }}"
-                                        class="mb-0"
+                                        class="mb-0 appointment-save-form"
                                         data-receiving-status="{{ item.parts_status }}"
-                                        data-unverified="{{ 'true' if item.requires_order_verification else 'false' }}"
-                                        onsubmit="return confirmAppointmentSave(this);">
+                                        data-unverified="{{ 'true' if item.requires_order_verification else 'false' }}">
 
                                         <input type="hidden"
                                             name="csrf_token"
@@ -428,7 +427,8 @@
                                     <form method="POST"
                                         action="{{ url_for('main.archive_work_item', item_id=item.id) }}"
                                         class="mb-0"
-                                        onsubmit="return confirm('Archive this Work Item?');">
+                                        data-confirm="Archive this Work Item?"
+                                        data-confirm-variant="warning">
 
                                         <input type="hidden"
                                             name="csrf_token"
@@ -909,7 +909,7 @@
 </div>
 
 <script>
-    function confirmAppointmentSave(form) {
+    async function confirmAppointmentSave(form) {
 
         // Find the Appointment Date field for this Work Item
         const appointmentDateField = document.querySelector(
@@ -934,12 +934,17 @@
         // Warn if the original PBS Order requires verification.
         if (form.dataset.unverified === "true") {
 
-            const confirmed = confirm(
+            const confirmed = await window.showConfirmationDialog(
                 "WARNING: This Work Item contains unverified " +
                 "PBS order information.\n\n" +
                 "Additional ordered parts may still be missing " +
                 "from PartsTrack.\n\n" +
-                "Are you sure you want to save this Appointment Date?"
+                "Are you sure you want to save this Appointment Date?",
+                {
+                    title: "Confirm appointment date",
+                    confirmLabel: "Save Appointment",
+                    variant: "warning"
+                }
             );
 
             if (!confirmed) {
@@ -954,9 +959,14 @@
         // Warn if all parts have not been received
         if (receivingStatus !== "Green") {
 
-            const confirmed = confirm(
+            const confirmed = await window.showConfirmationDialog(
                 "WARNING: All of the parts have not been received yet.\n\n" +
-                "Are you sure you want to save this Appointment Date?"
+                "Are you sure you want to save this Appointment Date?",
+                {
+                    title: "Confirm appointment date",
+                    confirmLabel: "Save Appointment",
+                    variant: "warning"
+                }
             );
 
             // If the user clicks Cancel, clear the date picker
@@ -969,9 +979,14 @@
         // Warn if no technician is assigned
         if (!technicianField || !technicianField.value) {
 
-            const confirmed = confirm(
+            const confirmed = await window.showConfirmationDialog(
                 "WARNING: No technician is assigned to this Work Item.\n\n" +
-                "Are you sure you want to save this Appointment Date?"
+                "Are you sure you want to save this Appointment Date?",
+                {
+                    title: "Confirm appointment date",
+                    confirmLabel: "Save Appointment",
+                    variant: "warning"
+                }
             );
 
             // If the user clicks Cancel, clear the date picker
@@ -987,6 +1002,35 @@
         // Continue with saving
         return true;
     }
+
+    document.querySelectorAll(".appointment-save-form").forEach(form => {
+        form.addEventListener("submit", async event => {
+            if (form.dataset.appointmentConfirmed === "true") {
+                delete form.dataset.appointmentConfirmed;
+                return;
+            }
+
+            event.preventDefault();
+            const submitter = event.submitter;
+
+            if (form.dataset.confirmPending === "true") return;
+            form.dataset.confirmPending = "true";
+
+            try {
+                if (!await confirmAppointmentSave(form)) return;
+
+                form.dataset.appointmentConfirmed = "true";
+
+                if (submitter && form.contains(submitter)) {
+                    form.requestSubmit(submitter);
+                } else {
+                    form.requestSubmit();
+                }
+            } finally {
+                delete form.dataset.confirmPending;
+            }
+        });
+    });
 
     // Dashboard refresh settings
     const REFRESH_INTERVAL = 60000; // 60 seconds
@@ -1030,13 +1074,18 @@
 
     // Manual Refresh Now button
     document.getElementById("refreshNowButton")
-        .addEventListener("click", function () {
+        .addEventListener("click", async function () {
 
             if (hasUnsavedChanges()) {
-                const confirmed = confirm(
+                const confirmed = await window.showConfirmationDialog(
                     "You have unsaved changes.\n\n" +
                     "Refreshing now will discard those changes.\n\n" +
-                    "Do you want to continue?"
+                    "Do you want to continue?",
+                    {
+                        title: "Discard unsaved changes?",
+                        confirmLabel: "Refresh",
+                        variant: "warning"
+                    }
                 );
 
                 if (!confirmed) {
