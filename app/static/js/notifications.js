@@ -133,7 +133,9 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (error) {
             if (!form.isConnected) return;
             console.error("Notification update failed:", error);
-            alert("Unable to update notifications. Please try again.");
+            await window.showAlertDialog(
+                "Unable to update notifications. Please try again."
+            );
 
             if (button) button.disabled = false;
         }

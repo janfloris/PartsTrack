@@ -65,7 +65,8 @@
 
             <form method="POST"
                   action="{{ url_for('main.verify_work_item', item_id=work_item.id) }}"
-                  onsubmit="return confirm('Have you checked all Supplier Orders, Parts and Ordered Quantities? This will mark the entire Work Item as verified.');">
+                  data-confirm="Have you checked all Supplier Orders, Parts and Ordered Quantities? This will mark the entire Work Item as verified."
+                  data-confirm-variant="success">
 
                 <input type="hidden"
                        name="csrf_token"
@@ -318,7 +319,8 @@
                 <form method="POST"
                     action="{{ url_for('main.delete_parts_order', order_id=order.id) }}"
                     class="d-inline"
-                    onsubmit="return confirm('Are you sure you want to permanently delete this Supplier Order and ALL of its associated parts? This action cannot be undone.');">
+                    data-confirm="Are you sure you want to permanently delete this Supplier Order and ALL of its associated parts? This action cannot be undone."
+                    data-confirm-variant="danger">
 
                     <input type="hidden"
                         name="csrf_token"
@@ -527,7 +529,8 @@
                                     <form method="POST"
                                         action="{{ url_for('main.delete_part', part_id=part.id) }}"
                                         class="d-inline"
-                                        onsubmit="return confirm('Are you sure you want to permanently delete part {{ part.part_number }}?');">
+                                        data-confirm="Are you sure you want to permanently delete part {{ part.part_number }}?"
+                                        data-confirm-variant="danger">
 
                                         <!-- CSRF Protection -->
                                         <input type="hidden"

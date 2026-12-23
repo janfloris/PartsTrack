@@ -136,7 +136,8 @@
                                         <form method="POST"
                                             action="{{ url_for('main.delete_technician', technician_id=technician.id) }}"
                                             class="d-inline"
-                                            onsubmit="return confirm('Remove {{ technician.name }} from the technician list?');">
+                                            data-confirm="Remove {{ technician.name }} from the technician list?"
+                                            data-confirm-variant="danger">
 
                                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
@@ -265,7 +266,8 @@
                                         <form method="POST"
                                             action="{{ url_for('main.delete_supplier', supplier_id=supplier.id) }}"
                                             class="d-inline"
-                                            onsubmit="return confirm('Remove {{ supplier.name }} from the supplier list?');">
+                                            data-confirm="Remove {{ supplier.name }} from the supplier list?"
+                                            data-confirm-variant="danger">
 
                                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                             
@@ -336,7 +338,8 @@
 
             <form method="POST"
                   action="{{ url_for('main.delete_old_notifications') }}"
-                  onsubmit="return confirm('Permanently delete all notifications before the selected date for ALL users? This cannot be undone.');">
+                  data-confirm="Permanently delete all notifications before the selected date for ALL users? This cannot be undone."
+                  data-confirm-variant="danger">
 
                 <input type="hidden"
                        name="csrf_token"

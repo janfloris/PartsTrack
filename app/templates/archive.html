@@ -60,7 +60,8 @@
 
             <form method="POST"
                 action="{{ url_for('main.archive_past_booked_items') }}"
-                onsubmit="return confirm('Are you sure you want to archive all active Work Items booked on or before the selected date?');">
+                data-confirm="Are you sure you want to archive all active Work Items booked on or before the selected date?"
+                data-confirm-variant="warning">
 
                 <input type="hidden"
                     name="csrf_token"
@@ -135,7 +136,8 @@
 
             <form method="POST"
                   action="{{ url_for('main.delete_old_archived_items') }}"
-                  onsubmit="return confirm('Are you sure you want to permanently delete the selected archived Work Items and all associated supplier orders and parts? This cannot be undone.');">
+                  data-confirm="Are you sure you want to permanently delete the selected archived Work Items and all associated supplier orders and parts? This cannot be undone."
+                  data-confirm-variant="danger">
 
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 
